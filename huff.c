@@ -105,17 +105,19 @@ void preorder(node *root, char** ans, char* curr, int depth, pq* my_pq, int* id)
 }
 
 
-char** huffman_code(int *freqs, char* str, int len) {
+char** huffman_code(int *freqs, int len) {
 	int i;
 	node a, nnd;
 	pq my_pq = init_pq(len);
 
-	for (i = 0; i < len; i++) {
-		a.freq = freqs[i];
-		a.ch = str[i];
-		a.l = NULL;
-		a.r = NULL;
-		push(&my_pq, a);
+	for (i = 0; i < 128; i++) {
+		if (freqs[i] != 0) {
+			a.freq = freqs[i];
+			a.ch = (char)i;
+			a.l = NULL;
+			a.r = NULL;
+			push(&my_pq, a);
+		}
 	}
 
 	while(get_size(&my_pq) > 1)  {
@@ -137,48 +139,131 @@ char** huffman_code(int *freqs, char* str, int len) {
 	char** ans = (char**)malloc(sizeof(char*) * len);
 	for (i = 0; i < len; i++) {
 		// 2. Allocate each string buffer
-		ans[i] = (char*)malloc(sizeof(char) * 100);
+		ans[i] = (char*)malloc(sizeof(char) * 128);
 	}
 
-	char curr[100];
+	char curr[128];
 	int id = 0;
 	preorder(root, ans, curr, 0, &my_pq, &id);
 	free(my_pq.arr);
 	return ans;
 }
 
-int main() {
-	pq p = init_pq(5);
-	node a, b, c;
-	a.ch = 'a';
-	a.freq = 9;
-	b.ch = 'b';
-	b.freq = 8;
-	c.ch = 'c';
-	c.freq = 2;
+int bin_write(char *bin_str, char* fn, int freqs[], char* chars, int len) {
+	char* codes_str;
+	size_t off;
+	size_t bin_str_len = strlen(bin_str);
+	int n_bytes = (bin_str_len + 7) / 8;
+	uint8_t* buff = calloc(n_bytes, sizeof(uint8_t));
 	
-	push(&p, a);
-	push(&p, b);
-	push(&p, c);
+	size_t header_len;
+	header_len = (sizeof(char) + sizeof(int)) * len + sizeof(int16_t);
 
-	node node = pop(&p);
-	printf("%c : %d\n", node.ch, node.freq);
-	node = pop(&p);
-	printf("%c : %d\n", node.ch, node.freq);
-	node = pop(&p);
-	printf("%c : %d\n", node.ch, node.freq);
-	free(p.arr);
+	char* header;
+	header = malloc(header_len);
+	snprintf(header, sizeof(int16_t), "%"PRIu16, (int16_t)len);
 
-	char chars[] = { 'a', 'b', 'c', 'd', 'e', 'f' };
-	int freqs[]  = {  5,   9,   12,  13,  16,  45 };
-	int len = sizeof(chars) / sizeof(chars[0]);
-	
-	char** codes;
-	codes = huffman_code(freqs, chars, len);
-	for (int i = 0; i < len; i++) {
-		printf("Code %d: %s\n", i, codes[i]);
-		free(codes[i]); 
+	off = sizeof(int16_t);
+	for (size_t i = 0, id = 0; i < 128 && id < len; i++) {
+		if (freqs[i] != 0) {
+			snprintf(header+off, sizeof(int)+sizeof(char),"%c%d" , chars[id], freqs[i]);
+			id++;
+			off += sizeof(int) + sizeof(char);
+		}
 	}
-	free(codes); // free the pointer array
+
+	for (int i = 0; i < bin_str_len; i++) {
+		if (bin_str[i]=='1')
+			buff[i/8] |= (1 << (7 - (i%8)));
+	}
+	// CAVEAT I think ending of file may get mangled
+	
+	int fd = open(fn, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	if (fd < 0) {
+		perror("compression wopen");
+		return -1;
+    } 
+	write(fd, header, header_len);
+	write(fd, buff, n_bytes);
+	close(fd);
+	free(buff);
 	return 0;
-}	
+}
+
+char* bin_str_fn(char** codes, int freqs[], char* fn) {
+	int fd = open(fn, O_RDONLY);
+	if (fd < 0 ) {
+		perror("File opeing issue during huff coding\n");
+		return NULL;
+	}
+	int tot_sz = 0;
+	for(int i=0; i < 128; i++) tot_sz += freqs[i];
+
+	char* buff;
+	size_t sz = 20*tot_sz * sizeof(char);
+	buff = malloc(sz);
+	char c;
+	int off = 0;
+	while(read(fd, &c, 1) == 1) {
+		snprintf(buff+off, sz-off, "%c", c);
+		off++;
+	}
+	return buff;
+} 
+
+int write_bin_file(char* fn) {
+	int fd;
+	int freqs[128];
+	int len;
+	char** codes;
+	char* chars;
+	int id= 0;
+
+	for(int i = 0; i < 128; i++) freqs[i] = 0;
+	
+	fd = open(fn, O_RDONLY);
+	if (fd < 0) {
+		printf("Compression rdfile open\n");
+		return -1;
+	}
+	
+	while(read(fd, &c, 1) == 1) {
+		freqs[int(c)]++;
+	}
+	close(fd);
+	
+	len= 0;
+	for (int i = 0; i < 128; i++) {
+		if (freqs[i]!=0) {
+			len++;
+		}
+	} 
+
+	chars = malloc(sizeof(char)*len);
+	for(int i= 0; i < 128 && id < len; i++) {
+		if (freqs[i]!=0)  {
+			chars[id] = (char)i;
+			id++;
+		}
+	}
+
+	codes = huffman_code(freqs, len);
+	
+	char* bin_str = bin_str_fn(codes, freqs, fn);
+	if (bin_str == NULL) return -1;
+	if (bin_write(bin_str, fn, freqs, chars, len) != 0) return -1;
+	return 0;
+}
+
+int main(int argc, char* argv[]) {
+	if (argc != 2) {
+		printf("Usage: %s <file_Name>\n", argv[0]);
+		return 1;
+	}
+	
+	char* fn;
+	fn = argv[1];
+	
+	if(write_bin_file(fn) != 0) return -1;
+	return 0;
+}

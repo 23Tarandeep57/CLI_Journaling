@@ -11,3 +11,19 @@ For now my plan for compression is using huffman tree, I can store the encoding 
 
 ##
 Huffman encoding is done. ^_^ can't lie I had to take lot of implementation references from geeksforgeeks. although code was in C++ on site, simply writing it in C gave me issues too. cuz me dumb.
+
+## Huffman Usage
+```
+int freqs[128] = {0};
+freqs['a'] = 5;
+freqs['b'] = 9;
+freqs['c'] = 12;
+int len = 3; // number of non-zero frequencies
+
+char** codes = huffman_code(freqs, len);
+for (int i = 0; i < 128; i++) {
+	if (codes[i] != NULL) printf("%c : %s\n", i, codes[i]);
+	free(codes[i]);
+}
+free(codes);
+```

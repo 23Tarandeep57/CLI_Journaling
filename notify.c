@@ -16,7 +16,7 @@ int main(int argc, char *argv[]) {
 		return -1;
 	}
 
-	int wd = inotify_add_watch(fd, directory, IN_CLOSE_WRITE | IN_DELETE);
+	int wd = inotify_add_watch(fd, directory, IN_MOVED_TO);
 	
 	if (wd < 0) {
 		perror("waatcher addding error\n");
@@ -34,7 +34,7 @@ int main(int argc, char *argv[]) {
 		}
 		for (size_t i =0; i <len;){
 			struct inotify_event *event = (struct inotify_event*) &buffer[i];
-			printf("%s: %s\n", (IN_CLOSE_WRITE & event->mask) == 0 ? "Deleted" : "Created", event->name);
+			printf("%s\n", event->name);
 			i+= sizeof(struct inotify_event) + event->len;
 		}  
 	}

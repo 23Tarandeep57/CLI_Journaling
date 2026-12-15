@@ -1,11 +1,16 @@
 #include <stdio.h>
 
-int main() {
+int main(int argc, char* argv[]) {
 	FILE *fr, *fw;
 	int c;
-
-	fw = fopen("1.txt", "r+");
-	fr = fopen("1.txt", "r");
+	
+	if (argc != 2) {
+		printf("usage: %s <file_Name>\n", argv[0]);
+		return 1;
+	}
+	char* fn = argv[1];
+	fw = fopen(fn, "r+");
+	fr = fopen(fn, "r");
 	if (fr == NULL || fw == NULL) {
 		printf("Opening Error");
 		return -1;

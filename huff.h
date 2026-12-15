@@ -1,7 +1,8 @@
+#include <inttypes.h>
 #include<stdio.h>
 #include<stdlib.h>
 #include<string.h>
-
+#include<stdint.h>
 #define public __attribute__((visibility("default")))
 #define private static
 
@@ -30,6 +31,7 @@ void push(pq*, node);
 int get_size(pq*);
 node* get_top(pq*);
 void preorder(node*, char**, char*, int, pq*, int*);
-char** huffman_code(int*, char*, int);
+char** huffman_code(int*, int);
+int write_bin_file(const char*);
 
 
