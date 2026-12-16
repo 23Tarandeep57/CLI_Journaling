@@ -61,7 +61,7 @@ void push(pq* my_pq, node nd) {
 node pop(pq* my_pq) {
 	if (my_pq->size == 0) {
 		printf("Heap is empty!!");
-		node nd;
+		node nd = {0};
 		nd.ch= '\0';
 		nd.freq = -1;
 		return nd;
@@ -91,9 +91,14 @@ void preorder(node *root, char** ans, char* curr, int depth, pq* my_pq, int* id)
 	if (root == NULL) return;
 
 	if (root->l == NULL && root->r==NULL) {
+		if (depth == 0) curr[depth++] = '0';
 		curr[depth] = '\0';
-		strcpy(ans[*id], curr);
-		printf("%c : %s\n", root->ch, ans[*id]);
+		strcpy(ans[(int)root->ch], curr);
+		if (root->ch == '\n') printf("\\n : %s\n", ans[(int)root->ch]);
+		else if (root->ch == '\t') printf("\\t : %s\n", ans[(int)root->ch]);
+		else if (root->ch == ' ') printf("SPACE : %s\n", ans[(int)root->ch]);
+		else if (root->ch < 32 || root->ch >= 127) printf("0x%02X : %s\n", (unsigned int)root->ch, ans[(int)root->ch]);
+		else printf("%c : %s\n", root->ch, ans[(int)root->ch]);
 		(*id)++;
 		return;
 	}
@@ -104,16 +109,29 @@ void preorder(node *root, char** ans, char* curr, int depth, pq* my_pq, int* id)
 	preorder(root->r, ans, curr, depth+1, my_pq, id);
 }
 
+static void free_tree(node *root) {
+	if (root == NULL) return;
+	free_tree(root->l);
+	free_tree(root->r);
+	free(root);
+}
+
+static void free_codes(char **codes) {
+	if (codes == NULL) return;
+	for (int i = 0; i < 256; i++) free(codes[i]);
+	free(codes);
+}
 
 char** huffman_code(int *freqs, int len) {
 	int i;
 	node a, nnd;
 	pq my_pq = init_pq(len);
+	if (len && !my_pq.arr) return NULL;
 
-	for (i = 0; i < 128; i++) {
+	for (i = 0; i < 256; i++) {
 		if (freqs[i] != 0) {
 			a.freq = freqs[i];
-			a.ch = (char)i;
+			a.ch = (unsigned char)i;
 			a.l = NULL;
 			a.r = NULL;
 			push(&my_pq, a);
@@ -123,6 +141,10 @@ char** huffman_code(int *freqs, int len) {
 	while(get_size(&my_pq) > 1)  {
 		node *l = (node*)malloc(sizeof(node));
 		node *r = (node*)malloc(sizeof(node));
+		if (!l || !r) {
+			free(l); free(r);
+			goto fail;
+		}
 
 		*l = pop(&my_pq);
 		*r = pop(&my_pq);
@@ -136,123 +158,189 @@ char** huffman_code(int *freqs, int len) {
 
 	node* root = get_top(&my_pq);
 	
-	char** ans = (char**)malloc(sizeof(char*) * len);
-	for (i = 0; i < len; i++) {
+	char** ans = (char**)calloc(256, sizeof(char*));
+	if (!ans) goto fail;
+	for (i = 0; i < 256; i++) {
 		// 2. Allocate each string buffer
-		ans[i] = (char*)malloc(sizeof(char) * 128);
+		if (freqs[i] == 0) continue;
+		ans[i] = (char*)malloc(sizeof(char) * 256);
+		if (!ans[i]) { free_codes(ans); goto fail; }
 	}
 
-	char curr[128];
+	char curr[256];
 	int id = 0;
 	preorder(root, ans, curr, 0, &my_pq, &id);
+	if (root) { free_tree(root->l); free_tree(root->r); }
 	free(my_pq.arr);
 	return ans;
+fail:
+	for (i = 0; i < my_pq.size; i++) {
+		free_tree(my_pq.arr[i].l);
+		free_tree(my_pq.arr[i].r);
+	}
+	free(my_pq.arr);
+	return NULL;
 }
 
-int bin_write(char *bin_str, char* fn, int freqs[], char* chars, int len) {
-	char* codes_str;
+// Just a more robust way than simple write sys call invocation
+// in case of interuptions
+static int write_all(int fd, const void *buf, size_t len) {
+	const unsigned char *p = buf;
+	while (len) {
+		ssize_t n = write(fd, p, len);
+		if (n < 0 && errno == EINTR) continue;
+		if (n <= 0) return -1;
+		p += n;
+		len -= n;
+	}
+	return 0;
+}
+
+int bin_write(char *bin_str, const char* fn, int freqs[], char* chars, int len) {
 	size_t off;
 	size_t bin_str_len = strlen(bin_str);
-	int n_bytes = (bin_str_len + 7) / 8;
-	uint8_t* buff = calloc(n_bytes, sizeof(uint8_t));
-	
+	size_t n_bytes = bin_str_len / 8 + (bin_str_len % 8 != 0);
+	uint8_t* buff = calloc(n_bytes ? n_bytes : 1, sizeof(uint8_t));
+	if (!buff) return -1;
+
 	size_t header_len;
-	header_len = (sizeof(char) + sizeof(int)) * len + sizeof(int16_t);
+	header_len = 5 * len + 2;
 
-	char* header;
+	unsigned char* header;
 	header = malloc(header_len);
-	snprintf(header, sizeof(int16_t), "%"PRIu16, (int16_t)len);
+	if (!header) {
+		free(buff);
+		return -1;
+	}
+	// Store integers in little-endian(abitrary choice) byte order
+	header[0] = (uint8_t)len;
+	header[1] = (uint8_t)(len >> 8);
 
-	off = sizeof(int16_t);
-	for (size_t i = 0, id = 0; i < 128 && id < len; i++) {
+	off = 2;
+	for (size_t i = 0, id = 0; i < 256 && id < (size_t)len; i++) {
 		if (freqs[i] != 0) {
-			snprintf(header+off, sizeof(int)+sizeof(char),"%c%d" , chars[id], freqs[i]);
+			uint32_t freq = (uint32_t)freqs[i];
+			header[off] = (unsigned char)chars[id];
+			for (int j = 0; j < 4; j++) header[off+1+j] = (uint8_t)(freq >> (8*j));
 			id++;
-			off += sizeof(int) + sizeof(char);
+			off += 5;
 		}
 	}
 
-	for (int i = 0; i < bin_str_len; i++) {
+	for (size_t i = 0; i < bin_str_len; i++) {
 		if (bin_str[i]=='1')
 			buff[i/8] |= (1 << (7 - (i%8)));
 	}
 	// CAVEAT I think ending of file may get mangled
+	// Decoder must stop after sum(freqs) decoded bytes
 	
-	int fd = open(fn, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+	int fd = open(fn, O_WRONLY | O_CREAT | O_EXCL, 0644);
 	if (fd < 0) {
 		perror("compression wopen");
+		free(header); free(buff);
 		return -1;
     } 
-	write(fd, header, header_len);
-	write(fd, buff, n_bytes);
-	close(fd);
+	int res = write_all(fd, header, header_len);
+	if (res == 0) res = write_all(fd, buff, n_bytes);
+	if (close(fd) < 0) res = -1;
+	if (res != 0) unlink(fn);
+	free(header);
 	free(buff);
-	return 0;
+	return res;
 }
 
-char* bin_str_fn(char** codes, int freqs[], char* fn) {
+char* bin_str_fn(char** codes, int freqs[], const char* fn) {
 	int fd = open(fn, O_RDONLY);
 	if (fd < 0 ) {
 		perror("File opeing issue during huff coding\n");
 		return NULL;
 	}
-	int tot_sz = 0;
-	for(int i=0; i < 128; i++) tot_sz += freqs[i];
+	size_t sz = 1;
+	for(int i=0; i < 256; i++) {
+		if (!freqs[i]) continue;
+		size_t n = strlen(codes[i]);
+		if ((size_t)freqs[i] > (SIZE_MAX-sz)/n) { close(fd); return NULL; }
+		sz += (size_t)freqs[i] * n;
+	}
 
 	char* buff;
-	size_t sz = 20*tot_sz * sizeof(char);
 	buff = malloc(sz);
-	char c;
-	int off = 0;
-	while(read(fd, &c, 1) == 1) {
-		snprintf(buff+off, sz-off, "%c", c);
-		off++;
+	if (!buff) { close(fd); return NULL; }
+	unsigned char c;
+	size_t off = 0;
+	ssize_t nread;
+	while((nread = read(fd, &c, 1)) != 0) {
+		if (nread < 0 && errno == EINTR) continue;
+		if (nread < 0 || !codes[c]) { free(buff); close(fd); return NULL; }
+		size_t n = strlen(codes[c]);
+		if (n > sz-off-1) { free(buff); close(fd); return NULL; }
+		memcpy(buff+off, codes[c], n);
+		off += n;
 	}
+	close(fd);
+	if (off != sz-1) { free(buff); return NULL; }
+	buff[off] = '\0';
 	return buff;
 } 
 
-int write_bin_file(char* fn) {
+int write_bin_file(const char* fn) {
 	int fd;
-	int freqs[128];
+	int freqs[256];
 	int len;
 	char** codes;
 	char* chars;
 	int id= 0;
 
-	for(int i = 0; i < 128; i++) freqs[i] = 0;
+	for(int i = 0; i < 256; i++) freqs[i] = 0;
 	
 	fd = open(fn, O_RDONLY);
 	if (fd < 0) {
 		printf("Compression rdfile open\n");
 		return -1;
 	}
-	
-	while(read(fd, &c, 1) == 1) {
-		freqs[int(c)]++;
+	unsigned char c;
+	int total = 0;
+	ssize_t nread;
+	while((nread = read(fd, &c, 1)) != 0) {
+		if (nread < 0 && errno == EINTR) continue;
+		if (nread < 0 || total == INT_MAX) { close(fd); return -1; }
+		freqs[c]++;
+		total++;
 	}
 	close(fd);
 	
 	len= 0;
-	for (int i = 0; i < 128; i++) {
+	for (int i = 0; i < 256; i++) {
 		if (freqs[i]!=0) {
 			len++;
 		}
 	} 
 
-	chars = malloc(sizeof(char)*len);
-	for(int i= 0; i < 128 && id < len; i++) {
+	chars = malloc(sizeof(char)*(len ? len : 1));
+	if (!chars) return -1;
+	for(int i = 0; i < 256 && id < len; i++) {
 		if (freqs[i]!=0)  {
 			chars[id] = (char)i;
 			id++;
 		}
 	}
-
+	
 	codes = huffman_code(freqs, len);
+	if (!codes) { free(chars); return -1; }
 	
 	char* bin_str = bin_str_fn(codes, freqs, fn);
-	if (bin_str == NULL) return -1;
-	if (bin_write(bin_str, fn, freqs, chars, len) != 0) return -1;
-	return 0;
+	if (bin_str == NULL) { free_codes(codes); free(chars); return -1; }
+	char* out_fn = malloc(strlen(fn) + sizeof(".huff"));
+	int res = -1;
+	if (out_fn) {
+		sprintf(out_fn, "%s.huff", fn);
+		res = bin_write(bin_str, out_fn, freqs, chars, len);
+	}
+	free(out_fn);
+	free(bin_str);
+	free_codes(codes);
+	free(chars);
+	return res;
 }
 
 int main(int argc, char* argv[]) {
