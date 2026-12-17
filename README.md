@@ -1,9 +1,10 @@
+# Actively under work
 1 - jrnl -> date, time, title, mood, body ...
 2 - Encryption
 3 - compression
 4 - for opening a journal we use the decryption key
 
-## Progress
+# Progress
 ## 
 For now my plan for compression is using huffman tree, I can store the encoding in the compressed file itself. Structure will be of the following form:
 1. Firstly 4 btyes - Number of bytes encoding is taking.
@@ -13,7 +14,7 @@ For now my plan for compression is using huffman tree, I can store the encoding 
 ##
 Huffman encoding is done ^_^ can't lie I had to take lot of implementation references from geeksforgeeks. although code was in C++ on site, simply writing it in C gave me issues too. cuz me dumb.
 
-## Vision of final application
+# Vision of final application
 | commands | funcationality | 
 | --- | --- |
 |jrnl new | create a journal entry |
@@ -23,25 +24,25 @@ Huffman encoding is done ^_^ can't lie I had to take lot of implementation refer
 |jrnl delete <id>|Delete an entry|
 |jrnl search <word>|Search journal contents|
 
-# My own Binary file format (.jrnl file)
+## My own Binary file format (.jrnl file)
 - __Magic Number__ Identifies jrnl file format
 - __flags__ compression and encryption modes
 - __payload lenghts__
 - __encoded data__ Metadata, Huffman table and journal bodyVariable
 - __Authentication__ checksum thingy to check for data corruptions
 
-# optional background daemon
+## optional background daemon
 - Detecting journal file changes
 - Keeping the journal index synchronized
 - Automatically processing imported entries
 
 (I'm thinking of keeping it optional things should work without it too)
 
-# storage and crash recovery thingy 
+## storage and crash recovery thingy 
 - handling atomicity of changes
 - handling concurrent writes
 
-# I'll be following XDG file convention
+## I'll be following XDG file convention
 
 `~/.config/jrnl/config.ini` 
 Sample configs: 
@@ -61,7 +62,7 @@ template = default
 
 entries saved, custom templates can be accessed through `~/.local/share/jrnl/`
 
-# Maybe thingys
+## Maybe thingys
 
 - Some basic indexing mechanism (can use sqlite but why should I when I can create my own *evil laaugh*)
 - basic search or filtering tool (gotta put information retrieval course to some gud use ^_^ )

@@ -54,7 +54,7 @@ void push(pq* my_pq, node nd) {
 	my_pq->arr[my_pq->size]= nd;
 	my_pq->size++;
 	heapUp(my_pq);
-	printf("Node has been added!!\n");
+	
 }
 // parent at index  i -> the children are at 2*i+1 and 2*i+2 
 
@@ -94,11 +94,6 @@ void preorder(node *root, char** ans, char* curr, int depth, pq* my_pq, int* id)
 		if (depth == 0) curr[depth++] = '0';
 		curr[depth] = '\0';
 		strcpy(ans[(int)root->ch], curr);
-		if (root->ch == '\n') printf("\\n : %s\n", ans[(int)root->ch]);
-		else if (root->ch == '\t') printf("\\t : %s\n", ans[(int)root->ch]);
-		else if (root->ch == ' ') printf("SPACE : %s\n", ans[(int)root->ch]);
-		else if (root->ch < 32 || root->ch >= 127) printf("0x%02X : %s\n", (unsigned int)root->ch, ans[(int)root->ch]);
-		else printf("%c : %s\n", root->ch, ans[(int)root->ch]);
 		(*id)++;
 		return;
 	}
@@ -234,7 +229,7 @@ int bin_write(char *bin_str, const char* fn, int freqs[], char* chars, int len) 
 	// CAVEAT I think ending of file may get mangled
 	// Decoder must stop after sum(freqs) decoded bytes
 	
-	int fd = open(fn, O_WRONLY | O_CREAT | O_EXCL, 0644);
+	int fd = open(fn, O_WRONLY | O_CREAT | O_EXCL, 0600);
 	if (fd < 0) {
 		perror("compression wopen");
 		free(header); free(buff);
@@ -343,15 +338,121 @@ int write_bin_file(const char* fn) {
 	return res;
 }
 
-int main(int argc, char* argv[]) {
-	if (argc != 2) {
-		printf("Usage: %s <file_Name>\n", argv[0]);
-		return 1;
+
+/* Decode the existing format: u16 symbol count, (u8 symbol, u32 LE
+ * frequency) records, then MSB-first bits Reuse the encoder's exact
+ * heap construction and tie behaviour, including the single symbol code */
+int read_bin_file(const char *input, const char *output) {
+	FILE *in = fopen(input, "rb");
+	if (!in) { 
+		perror(input); 
+		return -1; 
+	}
+
+	int freq[256] = {0}, rem[256] = {0};
+	char **codes = NULL;
+	node *root = NULL;
+	int fd = -1, result = -1;
+	unsigned char header[2], rec[5];
+	uint64_t total = 0, bits = 0;
+
+	if (fread(header, 1, 2, in) != 2) goto invalid;
+	unsigned int count = header[0] | ((unsigned int)header[1] << 8);
+	if (count > 256) goto invalid; 
+
+	for (unsigned int i = 0; i < count; ++i) {
+		if (fread(rec, 1, 5, in) != 5) goto invalid;
+		uint32_t n = 0;
+		
+		for (unsigned int j = 0; j < 4; ++j)
+			n |= (uint32_t)rec[j+1] << (8*j);
+			if (!n || n > INT32_MAX ) goto invalid;
+		
+		total += n;
+		if (total > INT32_MAX) goto invalid;
+		freq[rec[0]] = rem[rec[0]] = (int)n;
+	}
+
+	codes = huffman_code(freq, (int)count);
+	if (!codes) goto cleanup;
+	root = calloc(1, sizeof(*root));
+	if (!root) goto cleanup;
+
+	//Build a decoding trie from the same codes the encoder generates
+	for (unsigned int i = 0; i < 256; ++i) {
+		if (!freq[i]) continue;
+		bits += (uint64_t)freq[i] * strlen(codes[i]);
+		node *cur = root;
+
+		for (const char *p = codes[i]; *p; ++p) {
+			node **next = (*p == '0') ? &cur->l : &cur->r;
+			if (!*next) *next = calloc(1, sizeof(node));
+			if (!*next) goto cleanup;
+			cur = *next;
+		}
+		cur->ch = (unsigned char)i;
+		cur->freq = freq[i];
+	}
+
+	fd = open(output, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	if (fd < 0) { 
+		perror(output); 
+		goto cleanup; 
 	}
 	
-	char* fn;
-	fn = argv[1];
-	
-	if(write_bin_file(fn) != 0) return -1;
-	return 0;
+	node *cur = root;
+	uint64_t produced = 0;
+	unsigned char outbuf[8192];
+	size_t used = 0;
+
+	for (uint64_t pos = 0; pos < bits;) {
+		int byte = fgetc(in);
+		if (byte == EOF) goto invalid;
+
+		for (int shift = 7; shift >= 0; --shift) {
+			if (pos == bits) {
+				if (byte & ((1u << (shift+1))-1)) goto invalid;
+				break;
+			}
+			pos++;
+			cur = (byte & (1u << shift)) ? cur->r : cur->l;
+			if (!cur) goto invalid;
+			if (!cur->l && !cur->r) {
+				if (!cur->freq || rem[cur->ch] <= 0) goto invalid;
+				rem[cur->ch]--;
+				outbuf[used++] = cur->ch;
+				produced++;
+				cur = root;
+				if (used == sizeof(outbuf)) {
+					if (write_all(fd, outbuf, used)) goto cleanup;
+					used = 0;
+				}
+			}
+		}
+	}
+	if (cur != root || produced != total || fgetc(in) != EOF || ferror(in)) goto invalid;
+	if (write_all(fd, outbuf, used)!=0) goto cleanup;
+	result = 0;
+	goto cleanup;
+invalid:
+	fprintf(stderr, "Invalid or truncated huffman file: %s\n", input);
+cleanup:
+	if (fd >= 0) {
+		close(fd);
+		if (result != 0) unlink(output);
+	}
+	free_tree(root);
+	free_codes(codes);
+	fclose(in);
+	return result;
+}
+
+int main(int argc, char *argv[]) {
+	if (argc == 2) return write_bin_file(argv[1]) != 0;
+	if (argc == 3 && strcmp(argv[1], "-c") == 0)
+		return write_bin_file(argv[2]) != 0;
+	if (argc == 4 && strcmp(argv[1], "-d") == 0)
+		return read_bin_file(argv[2], argv[3]) != 0;
+	fprintf(stderr, "Usage: %s [-c] INPUT\n\t%s -d INPUT.huff OUTPUT\n", argv[0], argv[0]);
+	return 1;
 }

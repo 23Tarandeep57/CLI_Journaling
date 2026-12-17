@@ -15,7 +15,7 @@
 // pq -> elements -> nodes, size, capacity 
 
 typedef struct node {
-	char ch;
+	unsigned char ch;
 	int freq;
 	struct node *l, *r;
 } node;
