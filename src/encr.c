@@ -1,9 +1,4 @@
-#define _POSIX_C_SOURCE 200809L
-#include <stdio.h>
-#include <stdint.h>
-#include <string.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include "../include/encr.h"
 
 // reversible byte mangling, NOT cryptographic encryption yet O_<
 int mangle_file(const char *input, const char *output, int decrypt) {
@@ -42,11 +37,11 @@ int mangle_file(const char *input, const char *output, int decrypt) {
     if (result) { fprintf(stderr, "File transformation failed\n"); unlink(output); }
     return result;
 }
-
+/*
 int main(int argc, char *argv[]) {
     if (argc != 4 || (strcmp(argv[1], "-e") && strcmp(argv[1], "-d"))) {
         fprintf(stderr, "Usage: %s -e|-d INPUT OUTPUT\n", argv[0]);
         return 1;
     }
     return mangle_file(argv[2], argv[3], strcmp(argv[1], "-d") == 0) != 0;
-}
+}*/

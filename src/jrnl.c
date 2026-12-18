@@ -1,15 +1,9 @@
-#define _GNU_SOURCE
-#include <fcntl.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <time.h>
+#pragma once
+#include "../include/jrnl.h"
+#include "../include/huff.h"
+#include "../include/encr.h"
 
-#define PATH_DIR "/home/taran/project/journal/"
-#define PATH_FILE "/home/taran/project/journal/1.txt"
-
-int main() {
+int new_entry() {
 	int fd;
 	char buffer[32];
 	int len;
@@ -17,7 +11,9 @@ int main() {
 	struct tm *ts;
 	char line[64];
 	long off;
-	char res[256];
+	char restxt[256];
+	char resjrnl[256];
+	char reshuff[256];
 	
 	fd = open(PATH_DIR, O_TMPFILE | O_RDWR, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 	if (fd < 0) {
@@ -86,12 +82,50 @@ int main() {
 	printf("line - %s\n", line);
 	line[strcspn(line, "\n")] = '\0';
 
-	snprintf(res, sizeof(res),"/home/taran/project/journal/%s.txt", line);
-
-	if (rename(PATH_FILE, res) < 0) {
+	snprintf(restxt, sizeof(restxt),"/home/taran/project/journal/%s.txt", line);
+	snprintf(resjrnl, sizeof(resjrnl),"/home/taran/project/journal/%s.jrnl", line);
+	snprintf(reshuff, sizeof(reshuff),"/home/taran/project/journal/%s.txt.huff", line);
+	if (rename(PATH_FILE, restxt) < 0) {
 		perror("rename");
 		close(fd);
 	}
 	close(fd);
+
+	write_bin_file(restxt); // huff huff
+	mangle_file(reshuff ,resjrnl, 0);
+	system("rm *.txt.huff *.txt");
+
 	return 0;
+}
+
+int list_all_entries() {
+	regex_t regey;
+	struct dirent *de; // pointer for directory entries
+	DIR *dr = opendir(PATH_DIR);
+	if (dr == NULL) {
+		perror("Opendir issue\n");
+		return -1;
+	}
+	
+	regcomp(&regey, "\\.jrnl$", REG_EXTENDED | REG_NOSUB);
+	while((de = readdir(dr)) != NULL) {
+		if (regexec(&regey, de->d_name, 0, NULL, 0) == 0)
+			printf("%s\n", de->d_name);
+	}
+	return 0;
+}
+
+int main(int argc, char *argv[]) {
+	
+	if (argc != 2) {
+		printf("usage: %s new|list\n", argv[0]);
+		return -1;
+	}
+	if (strcmp(argv[1], "new") == 0) {
+		return new_entry();
+	}
+	if (strcmp(argv[1], "list") == 0) {
+		return list_all_entries();
+	}
+	return -1;
 }

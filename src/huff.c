@@ -1,4 +1,4 @@
-#include "huff.h"
+#include "../include/huff.h"
 
 pq init_pq(int cap) {
 	pq my_pq;
@@ -364,10 +364,10 @@ int read_bin_file(const char *input, const char *output) {
 		if (fread(rec, 1, 5, in) != 5) goto invalid;
 		uint32_t n = 0;
 		
-		for (unsigned int j = 0; j < 4; ++j)
+		for (unsigned int j = 0; j < 4; ++j) 
 			n |= (uint32_t)rec[j+1] << (8*j);
-			if (!n || n > INT32_MAX ) goto invalid;
 		
+		if (!n || n > INT32_MAX ) goto invalid;
 		total += n;
 		if (total > INT32_MAX) goto invalid;
 		freq[rec[0]] = rem[rec[0]] = (int)n;
@@ -446,7 +446,7 @@ cleanup:
 	fclose(in);
 	return result;
 }
-
+/*
 int main(int argc, char *argv[]) {
 	if (argc == 2) return write_bin_file(argv[1]) != 0;
 	if (argc == 3 && strcmp(argv[1], "-c") == 0)
@@ -455,4 +455,4 @@ int main(int argc, char *argv[]) {
 		return read_bin_file(argv[2], argv[3]) != 0;
 	fprintf(stderr, "Usage: %s [-c] INPUT\n\t%s -d INPUT.huff OUTPUT\n", argv[0], argv[0]);
 	return 1;
-}
+}*/

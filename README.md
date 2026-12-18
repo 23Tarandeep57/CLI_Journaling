@@ -4,8 +4,7 @@
 3 - compression
 4 - for opening a journal we use the decryption key
 
-# Progress
-## 
+# Progress 
 For now my plan for compression is using huffman tree, I can store the encoding in the compressed file itself. Structure will be of the following form:
 1. Firstly 4 btyes - Number of bytes encoding is taking.
 2. we can consider bytes are as pairs - each pair will contain character and corresponding encoding of it. 
@@ -13,6 +12,17 @@ For now my plan for compression is using huffman tree, I can store the encoding 
 
 ##
 Huffman encoding is done ^_^ can't lie I had to take lot of implementation references from geeksforgeeks. although code was in C++ on site, simply writing it in C gave me issues too. cuz me dumb.
+
+##
+intial stiching is done, now `./jnrl new` creates a new entry for journal and creates a `.jrnl` file. `./jrnl list` lists all the `.jrnl` files.
+
+## 
+For next step, I'll be eradicating the hardcoded file paths and move to XDG file convention.
+
+### I am using goto in the this project quite a lot %)
+<p align="center">
+  <img src="gotomeme.webp" alt="My goto Meme (Yes pun here IS intended)" width="300">
+</p>
 
 # Vision of final application
 | commands | funcationality | 

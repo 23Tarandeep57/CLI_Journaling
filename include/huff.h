@@ -25,3 +25,6 @@ typedef struct pq {
 	int size;
 	int capacity;
 } pq;
+
+int write_bin_file(const char*);
+int read_bin_file(const char*, const char*);
