@@ -1,58 +1,50 @@
-#include "jrnl.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "../include/jrnl.h"
 
 typedef int (*command_handler)(const char *arg);
 
-struct command {
+typedef struct command {
     const char *name;
-    const char *argument;
-    const char *description;
+    const char *arg;
+    const char *describe;
     command_handler run;
-};
+} command;
 
-static int cmd_new(const char *arg)
-{
+static int cmd_new(const char* arg) {
     (void)arg;
     return new_entry();
 }
 
-static int cmd_list(const char *arg)
-{
+static int cmd_list(const char* arg) {
     (void)arg;
     return list_all_entries();
 }
 
-/* Replace NULL handlers with wrappers as journal functions are implemented. */
-static const struct command commands[] = {
-    {"new",    NULL,   "Create a journal entry",       cmd_new},
-    {"list",   NULL,   "List journal entries",         cmd_list},
-    {"read",   "<id>", "Read a journal entry",         NULL},
-    {"edit",   "<id>", "Modify a journal entry",       NULL},
-    {"delete", "<id>", "Delete a journal entry",       NULL},
-    {"search", "<word>", "Search journal contents",    NULL},
+static const command commands[] = {
+    {"new", NULL, "Create a journal entry", cmd_new},
+    {"list",NULL, "List journal entries", cmd_list},
+    {"read","<id>", "Read a journal entry(upcoming)", NULL},
+    {"edit","<id>", "Modify a journal entry(upcoming)", NULL},
+    {"delete","<id>", "Delete a journal entry(upcoming)", NULL},
+    {"search", "<word>", "Search journal contents(upcoming)", NULL},
 };
 
-static const size_t command_count = sizeof commands / sizeof commands[0];
+static const size_t cmd_cnt = sizeof commands / sizeof commands[0];
 
-static void print_help(FILE *out)
-{
+static void print_help(FILE *out) {
     fprintf(out, "Usage: jrnl <command> [argument]\n\nCommands:\n");
 
-    for (size_t i = 0; i < command_count; ++i) {
-        const struct command *cmd = &commands[i];
+    for (size_t i = 0; i < cmd_cnt; ++i) {
+        const command *cmd = &commands[i];
         fprintf(out, "  %-8s %-9s %s\n", cmd->name,
-                cmd->argument ? cmd->argument : "", cmd->description);
+                cmd->arg ? cmd->arg: "", cmd->describe);
     }
 
     fprintf(out, "  %-8s %-9s %s\n", "help", "", "Show this help");
 }
 
-static const struct command *find_command(const char *name)
+static const command *find_command(const char *name)
 {
-    for (size_t i = 0; i < command_count; ++i) {
+    for (size_t i = 0; i < cmd_cnt; ++i) {
         if (strcmp(name, commands[i].name) == 0)
             return &commands[i];
     }
@@ -82,12 +74,12 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
 
-    int expected_argc = cmd->argument ? 3 : 2;
+    int exp_argc = cmd->arg ? 3 : 2;
 
-    if (argc != expected_argc) {
+    if (argc != exp_argc) {
         fprintf(stderr, "Usage: jrnl %s%s%s\n", cmd->name,
-                cmd->argument ? " " : "",
-                cmd->argument ? cmd->argument : "");
+                cmd->arg? " " : "",
+                cmd->arg? cmd->arg: "");
         return EXIT_FAILURE;
     }
 
@@ -98,7 +90,7 @@ int main(int argc, char *argv[])
 
     /* TODO: initialize XDG paths, configuration and application state. */
 
-    const char *arg = cmd->argument ? argv[2] : NULL;
+    const char *arg = cmd->arg? argv[2] : NULL;
     int result = cmd->run(arg);
 
     /* TODO: release application state when initialization is added. */

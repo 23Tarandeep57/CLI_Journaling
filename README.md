@@ -21,7 +21,7 @@ For next step, I'll be eradicating the hardcoded file paths and move to XDG file
 
 ### I am using goto in the this project quite a lot %)
 <p align="center">
-  <img src="gotomeme.webp" alt="My goto Meme (Yes pun here IS intended)" width="300">
+  <img src="gotomeme.webp" alt="My goto Meme (Yes pun here IS intended)" width="500">
 </p>
 
 # Vision of final application

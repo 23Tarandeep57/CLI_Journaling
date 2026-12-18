@@ -1,4 +1,9 @@
+#pragma once
 #define _GNU_SOURCE
+
+#include "encr.h"
+#include "huff.h"
+
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>

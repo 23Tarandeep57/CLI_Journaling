@@ -1,7 +1,4 @@
-#pragma once
 #include "../include/jrnl.h"
-#include "../include/huff.h"
-#include "../include/encr.h"
 
 int new_entry() {
 	int fd;
@@ -114,7 +111,7 @@ int list_all_entries() {
 	}
 	return 0;
 }
-
+/*
 int main(int argc, char *argv[]) {
 	
 	if (argc != 2) {
@@ -128,4 +125,4 @@ int main(int argc, char *argv[]) {
 		return list_all_entries();
 	}
 	return -1;
-}
+}*/
