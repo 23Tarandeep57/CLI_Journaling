@@ -95,6 +95,15 @@ int new_entry() {
 	return 0;
 }
 
+int read_entry(const char* fn) {
+	mangle_file(fn, "open_entry.huff.txt", 1);
+	read_bin_file("open_entry.huff.txt", "open_entry.txt");
+	system("rm open_entry.huff.txt");
+	system("nvim open_entry.txt");
+	system("rm open_entry.txt");
+	return 0;
+}
+
 int list_all_entries() {
 	regex_t regey;
 	struct dirent *de; // pointer for directory entries

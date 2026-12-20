@@ -18,3 +18,4 @@
 
 int new_entry();
 int list_all_entries();
+int read_entry(const char *);

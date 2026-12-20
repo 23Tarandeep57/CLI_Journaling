@@ -17,8 +17,9 @@ Huffman encoding is done ^_^ can't lie I had to take lot of implementation refer
 intial stiching is done, now `./jnrl new` creates a new entry for journal and creates a `.jrnl` file. `./jrnl list` lists all the `.jrnl` files.
 
 ## 
-For next step, I'll be eradicating the hardcoded file paths and move to XDG file convention.
+read ,new and list commands are done brrrrrr.
 
+## 
 ### I am using goto in the this project quite a lot %)
 <p align="center">
   <img src="gotomeme.webp" alt="My goto Meme (Yes pun here IS intended)" width="500">
@@ -29,7 +30,7 @@ For next step, I'll be eradicating the hardcoded file paths and move to XDG file
 | --- | --- |
 |jrnl new | create a journal entry |
 |jrnl list | list of journal entries|
-|jrnl read <id> | Read an entry in the terminal|
+|jrnl read <name> | Read an entry in the terminal|
 |jrnl edit <id> |Modify an existing entry|
 |jrnl delete <id>|Delete an entry|
 |jrnl search <word>|Search journal contents|

@@ -19,10 +19,14 @@ static int cmd_list(const char* arg) {
     return list_all_entries();
 }
 
+static int cmd_read(const char* arg) {
+    return read_entry(arg);
+}
+
 static const command commands[] = {
     {"new", NULL, "Create a journal entry", cmd_new},
     {"list",NULL, "List journal entries", cmd_list},
-    {"read","<id>", "Read a journal entry(upcoming)", NULL},
+    {"read","<name>", "Read a journal entry(upcoming)", cmd_read},
     {"edit","<id>", "Modify a journal entry(upcoming)", NULL},
     {"delete","<id>", "Delete a journal entry(upcoming)", NULL},
     {"search", "<word>", "Search journal contents(upcoming)", NULL},
@@ -42,8 +46,7 @@ static void print_help(FILE *out) {
     fprintf(out, "  %-8s %-9s %s\n", "help", "", "Show this help");
 }
 
-static const command *find_command(const char *name)
-{
+static const command *find_command(const char *name) {
     for (size_t i = 0; i < cmd_cnt; ++i) {
         if (strcmp(name, commands[i].name) == 0)
             return &commands[i];
@@ -52,8 +55,7 @@ static const command *find_command(const char *name)
     return NULL;
 }
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     if (argc == 1) {
         print_help(stdout);
         return EXIT_SUCCESS;
